@@ -1,16 +1,28 @@
 import type JSZip from 'jszip'
-import { mergeImportedItems, type MergeResult } from '../db/watchlist-repository'
+import {
+    mergeImportedFolders,
+    mergeImportedItems,
+    type MergeResult,
+} from '../db/watchlist-repository'
 import {
     isCategory,
     isRating,
+    MAX_EPISODES,
     normalizeTitle,
+    normalizeWatchedEpisodes,
+    type WatchlistFolder,
     type WatchlistItem,
 } from '../types/watchlist'
-import { BACKUP_SCHEMA_VERSION, type BackupManifest } from './backup-export'
+import {
+    BACKUP_LEGACY_SCHEMA_VERSION,
+    BACKUP_SCHEMA_VERSION,
+    type BackupManifest,
+} from './backup-export'
 
 export const MAX_ARCHIVE_BYTES = 60 * 1024 * 1024
 export const MAX_ENTRIES = 5000
 export const MAX_ITEMS = 5000
+export const MAX_FOLDERS = 1000
 export const MAX_IMAGE_BYTES = 8 * 1024 * 1024
 export const MAX_TOTAL_EXTRACTED_BYTES = 200 * 1024 * 1024
 
@@ -23,17 +35,20 @@ const COVER_MIME_BY_EXT: Record<string, string> = {
 export interface ImportSummary extends MergeResult {
     skipped: number
     warnings: string[]
+    folders_added: number
+    folders_updated: number
 }
 
 export interface ParsedBackup {
     items: WatchlistItem[]
+    folders: WatchlistFolder[]
     skipped: number
     warnings: string[]
 }
 
 function isSafeCoverPath(path: string): boolean {
     if (path.includes('..') || path.startsWith('/') || path.includes('\\')) return false
-    return /^covers\/[A-Za-z0-9-]+\.(webp|jpg|jpeg)$/.test(path)
+    return /^(covers|folders)\/[A-Za-z0-9-]+\.(webp|jpg|jpeg)$/.test(path)
 }
 
 function hasImageMagic(bytes: Uint8Array, mime: string): boolean {
@@ -50,6 +65,28 @@ function hasImageMagic(bytes: Uint8Array, mime: string): boolean {
     return false
 }
 
+function validateCoverMeta(
+    label: string,
+    coverFile: unknown,
+    coverMime: unknown,
+): { coverFile: string | null; coverMime: string } {
+    if (coverFile !== null && coverFile !== undefined && typeof coverFile !== 'string') {
+        throw new Error(`${label} has an invalid cover file reference.`)
+    }
+    if (coverMime !== '' && coverMime !== 'image/webp' && coverMime !== 'image/jpeg') {
+        throw new Error(`${label} has an unsupported cover type.`)
+    }
+    const file = typeof coverFile === 'string' ? coverFile : null
+    const mime = coverMime as string
+    if ((file === null) !== (mime === '')) {
+        throw new Error(`${label} has inconsistent cover metadata.`)
+    }
+    if (file !== null && !isSafeCoverPath(file)) {
+        throw new Error(`${label} points to an unsafe cover path.`)
+    }
+    return { coverFile: file, coverMime: mime }
+}
+
 function validateManifest(raw: unknown): BackupManifest {
     if (typeof raw !== 'object' || raw === null) {
         throw new Error('The backup manifest is not valid JSON.')
@@ -58,9 +95,12 @@ function validateManifest(raw: unknown): BackupManifest {
     if (typeof manifest.app !== 'string' || manifest.app.length === 0) {
         throw new Error('The backup manifest is missing the app name.')
     }
-    if (manifest.schema_version !== BACKUP_SCHEMA_VERSION) {
+    if (
+        manifest.schema_version !== BACKUP_SCHEMA_VERSION &&
+        manifest.schema_version !== BACKUP_LEGACY_SCHEMA_VERSION
+    ) {
         throw new Error(
-            `Unsupported backup version ${String(manifest.schema_version)}. This app reads version ${BACKUP_SCHEMA_VERSION}.`,
+            `Unsupported backup version ${String(manifest.schema_version)}. This app reads versions ${BACKUP_LEGACY_SCHEMA_VERSION} and ${BACKUP_SCHEMA_VERSION}.`,
         )
     }
     if (typeof manifest.exported_at !== 'number') {
@@ -72,7 +112,56 @@ function validateManifest(raw: unknown): BackupManifest {
     if (manifest.items.length > MAX_ITEMS) {
         throw new Error('The backup contains too many items.')
     }
-    return manifest as BackupManifest
+    if (manifest.folders !== undefined && !Array.isArray(manifest.folders)) {
+        throw new Error('The backup manifest has an invalid folder list.')
+    }
+    if (Array.isArray(manifest.folders) && manifest.folders.length > MAX_FOLDERS) {
+        throw new Error('The backup contains too many folders.')
+    }
+    return {
+        ...(manifest as BackupManifest),
+        folders: Array.isArray(manifest.folders) ? manifest.folders : [],
+    }
+}
+
+function validateFolderId(label: string, value: unknown): string | null {
+    if (value === undefined || value === null) return null
+    if (typeof value !== 'string' || value.length === 0 || value.length > 64) {
+        throw new Error(`${label} has an invalid folder reference.`)
+    }
+    return value
+}
+
+function validateEpisodes(
+    label: string,
+    totalRaw: unknown,
+    watchedRaw: unknown,
+): { total: number; watched: number[] } {
+    let total = 0
+    if (totalRaw !== undefined && totalRaw !== null) {
+        if (
+            typeof totalRaw !== 'number' ||
+            !Number.isInteger(totalRaw) ||
+            totalRaw < 0 ||
+            totalRaw > MAX_EPISODES
+        ) {
+            throw new Error(`${label} has an invalid episode count.`)
+        }
+        total = totalRaw
+    }
+    let watched: number[] = []
+    if (watchedRaw !== undefined && watchedRaw !== null) {
+        if (!Array.isArray(watchedRaw)) {
+            throw new Error(`${label} has an invalid watched episode list.`)
+        }
+        for (const value of watchedRaw) {
+            if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
+                throw new Error(`${label} has an invalid watched episode entry.`)
+            }
+        }
+        watched = watchedRaw as number[]
+    }
+    return { total, watched: normalizeWatchedEpisodes(watched, total) }
 }
 
 function validateManifestItem(raw: unknown, index: number): WatchlistItem {
@@ -106,30 +195,91 @@ function validateManifestItem(raw: unknown, index: number): WatchlistItem {
     if (typeof item.created_at !== 'number' || !Number.isFinite(item.created_at)) {
         throw new Error(`${label} has an invalid creation timestamp.`)
     }
-    const coverFile = item.cover_file
-    const coverMime = item.cover_mime
-    if (coverFile !== null && typeof coverFile !== 'string') {
-        throw new Error(`${label} has an invalid cover file reference.`)
-    }
-    if (coverMime !== '' && coverMime !== 'image/webp' && coverMime !== 'image/jpeg') {
-        throw new Error(`${label} has an unsupported cover type.`)
-    }
-    if ((coverFile === null) !== (coverMime === '')) {
-        throw new Error(`${label} has inconsistent cover metadata.`)
-    }
-    if (typeof coverFile === 'string' && !isSafeCoverPath(coverFile)) {
-        throw new Error(`${label} points to an unsafe cover path.`)
-    }
+    const cover = validateCoverMeta(label, item.cover_file, item.cover_mime)
+    const episodes = validateEpisodes(label, item.total_episodes, item.watched_episodes)
     return {
         id: item.id,
         title: normalizeTitle(item.title),
         category: item.category,
         rating: item.rating,
         cover_blob: null,
-        cover_mime: coverMime,
+        cover_mime: cover.coverMime,
         order_index: item.order_index,
         created_at: item.created_at,
+        folder_id: validateFolderId(label, item.folder_id),
+        total_episodes: episodes.total,
+        watched_episodes: episodes.watched,
     }
+}
+
+function validateManifestFolder(raw: unknown, index: number): WatchlistFolder {
+    const label = `Folder ${index + 1}`
+    if (typeof raw !== 'object' || raw === null) {
+        throw new Error(`${label} in the backup is not a valid object.`)
+    }
+    const folder = raw as Record<string, unknown>
+    if (typeof folder.id !== 'string' || folder.id.length === 0 || folder.id.length > 64) {
+        throw new Error(`${label} has an invalid id.`)
+    }
+    if (typeof folder.name !== 'string' || normalizeTitle(folder.name).length === 0) {
+        throw new Error(`${label} has an empty name.`)
+    }
+    if (normalizeTitle(folder.name).length > 60) {
+        throw new Error(`${label} has a name longer than 60 characters.`)
+    }
+    if (!isCategory(folder.category)) {
+        throw new Error(`${label} has an unknown category.`)
+    }
+    if (
+        typeof folder.order_index !== 'number' ||
+        !Number.isInteger(folder.order_index) ||
+        folder.order_index < 0
+    ) {
+        throw new Error(`${label} has an invalid order index.`)
+    }
+    if (typeof folder.created_at !== 'number' || !Number.isFinite(folder.created_at)) {
+        throw new Error(`${label} has an invalid creation timestamp.`)
+    }
+    const cover = validateCoverMeta(label, folder.cover_file, folder.cover_mime)
+    return {
+        id: folder.id,
+        name: normalizeTitle(folder.name),
+        category: folder.category,
+        cover_blob: null,
+        cover_mime: cover.coverMime,
+        order_index: folder.order_index,
+        created_at: folder.created_at,
+    }
+}
+
+async function readCover(
+    label: string,
+    path: string,
+    mime: string,
+    entries: Map<string, JSZip.JSZipObject>,
+    budget: { total: number },
+): Promise<Blob> {
+    const entry = entries.get(path)
+    if (!entry) {
+        throw new Error(`${label} cover file missing from the backup: ${path}`)
+    }
+    const ext = path.split('.').pop() ?? ''
+    const expectedMime = COVER_MIME_BY_EXT[ext]
+    if (expectedMime !== mime) {
+        throw new Error(`${label} cover type does not match its file extension: ${path}`)
+    }
+    const bytes = await entry.async('uint8array')
+    budget.total += bytes.length
+    if (bytes.length === 0 || bytes.length > MAX_IMAGE_BYTES) {
+        throw new Error(`${label} cover file is empty or too large: ${path}`)
+    }
+    if (budget.total > MAX_TOTAL_EXTRACTED_BYTES) {
+        throw new Error('The backup expands to too much data.')
+    }
+    if (!hasImageMagic(bytes, expectedMime)) {
+        throw new Error(`${label} cover file is not a valid ${expectedMime} image: ${path}`)
+    }
+    return new Blob([bytes.slice().buffer as ArrayBuffer], { type: expectedMime })
 }
 
 export async function parseBackup(file: File): Promise<ParsedBackup> {
@@ -175,15 +325,38 @@ export async function parseBackup(file: File): Promise<ParsedBackup> {
         throw new Error('database.json in the backup is not valid JSON.')
     }
     const manifest = validateManifest(manifestRaw)
-    if (manifest.items.length === 0) {
+    if (manifest.items.length === 0 && manifest.folders.length === 0) {
         throw new Error('The backup manifest contains no items.')
     }
 
-    const items: WatchlistItem[] = []
+    const warnings: string[] = []
     const usedCovers = new Set<string>()
-    let totalExtracted = 0
+    const budget = { total: 0 }
     const seenIds = new Set<string>()
 
+    const folders: WatchlistFolder[] = []
+    for (let i = 0; i < manifest.folders.length; i += 1) {
+        const folder = validateManifestFolder(manifest.folders[i], i)
+        if (seenIds.has(folder.id)) {
+            throw new Error(`The backup contains duplicate ids (${folder.id}).`)
+        }
+        seenIds.add(folder.id)
+        const rawFolder = manifest.folders[i] as unknown as Record<string, unknown>
+        const coverFile = rawFolder.cover_file as string | null
+        if (coverFile) {
+            folder.cover_blob = await readCover(
+                `Folder ${i + 1}`,
+                coverFile,
+                folder.cover_mime,
+                coverEntries,
+                budget,
+            )
+            usedCovers.add(coverFile)
+        }
+        folders.push(folder)
+    }
+
+    const items: WatchlistItem[] = []
     for (let i = 0; i < manifest.items.length; i += 1) {
         const item = validateManifestItem(manifest.items[i], i)
         if (seenIds.has(item.id)) {
@@ -194,35 +367,18 @@ export async function parseBackup(file: File): Promise<ParsedBackup> {
         const rawItem = manifest.items[i] as unknown as Record<string, unknown>
         const coverFile = rawItem.cover_file as string | null
         if (coverFile) {
-            const entry = coverEntries.get(coverFile)
-            if (!entry) {
-                throw new Error(`Cover file missing from the backup: ${coverFile}`)
-            }
-            const ext = coverFile.split('.').pop() ?? ''
-            const expectedMime = COVER_MIME_BY_EXT[ext]
-            if (expectedMime !== item.cover_mime) {
-                throw new Error(`Cover type does not match its file extension: ${coverFile}`)
-            }
-            const bytes = await entry.async('uint8array')
-            totalExtracted += bytes.length
-            if (bytes.length === 0 || bytes.length > MAX_IMAGE_BYTES) {
-                throw new Error(`Cover file is empty or too large: ${coverFile}`)
-            }
-            if (totalExtracted > MAX_TOTAL_EXTRACTED_BYTES) {
-                throw new Error('The backup expands to too much data.')
-            }
-            if (!hasImageMagic(bytes, expectedMime)) {
-                throw new Error(`Cover file is not a valid ${expectedMime} image: ${coverFile}`)
-            }
-            item.cover_blob = new Blob([bytes.slice().buffer as ArrayBuffer], {
-                type: expectedMime,
-            })
+            item.cover_blob = await readCover(
+                `Item ${i + 1}`,
+                coverFile,
+                item.cover_mime,
+                coverEntries,
+                budget,
+            )
             usedCovers.add(coverFile)
         }
         items.push(item)
     }
 
-    const warnings: string[] = []
     let skipped = 0
     for (const name of coverEntries.keys()) {
         if (!usedCovers.has(name)) {
@@ -231,16 +387,19 @@ export async function parseBackup(file: File): Promise<ParsedBackup> {
         }
     }
 
-    return { items, skipped, warnings }
+    return { items, folders, skipped, warnings }
 }
 
 export async function importBackup(file: File): Promise<ImportSummary> {
     const parsed = await parseBackup(file)
+    const folderResult = await mergeImportedFolders(parsed.folders)
     const merged = await mergeImportedItems(parsed.items)
     return {
         added: merged.added,
         updated: merged.updated,
         skipped: parsed.skipped,
         warnings: parsed.warnings,
+        folders_added: folderResult.added,
+        folders_updated: folderResult.updated,
     }
 }

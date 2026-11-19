@@ -1,14 +1,24 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
-import type { WatchlistItem } from '../types/watchlist'
+import type { WatchlistFolder, WatchlistItem } from '../types/watchlist'
 
 export const DB_NAME = 'personal_cinema_db'
-export const DB_VERSION = 2
+export const DB_VERSION = 3
 export const STORE_NAME = 'watchlist_items'
+export const FOLDER_STORE_NAME = 'watchlist_folders'
 
-interface PersonalCinemaDB extends DBSchema {
+export interface PersonalCinemaDB extends DBSchema {
     watchlist_items: {
         key: string
         value: WatchlistItem
+        indexes: {
+            by_category: string
+            by_order: number
+            by_folder: string
+        }
+    }
+    watchlist_folders: {
+        key: string
+        value: WatchlistFolder
         indexes: {
             by_category: string
             by_order: number
@@ -41,6 +51,22 @@ export function getDatabase(): Promise<IDBPDatabase<PersonalCinemaDB>> {
                 }
                 if (!store.indexNames.contains('by_order')) {
                     store.createIndex('by_order', 'order_index')
+                }
+                if (!store.indexNames.contains('by_folder')) {
+                    store.createIndex('by_folder', 'folder_id')
+                }
+
+                let folders
+                if (!db.objectStoreNames.contains(FOLDER_STORE_NAME)) {
+                    folders = db.createObjectStore(FOLDER_STORE_NAME, { keyPath: 'id' })
+                } else {
+                    folders = transaction.objectStore(FOLDER_STORE_NAME)
+                }
+                if (!folders.indexNames.contains('by_category')) {
+                    folders.createIndex('by_category', 'category')
+                }
+                if (!folders.indexNames.contains('by_order')) {
+                    folders.createIndex('by_order', 'order_index')
                 }
             },
             blocked() {

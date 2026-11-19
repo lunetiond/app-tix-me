@@ -1,18 +1,32 @@
 import { Capacitor } from '@capacitor/core'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
-import { getAllItems } from '../db/watchlist-repository'
+import { getAllFolders, getAllItems } from '../db/watchlist-repository'
 import { backupFilename, downloadBlob } from './download'
-import type { WatchlistItem } from '../types/watchlist'
+import type { WatchlistFolder, WatchlistItem } from '../types/watchlist'
 
 export const BACKUP_APP_NAME = 'personal-cinema'
-export const BACKUP_SCHEMA_VERSION = 1
+export const BACKUP_SCHEMA_VERSION = 2
+export const BACKUP_LEGACY_SCHEMA_VERSION = 1
 
 export interface BackupManifestItem {
     id: string
     title: string
     category: string
     rating: number
+    cover_mime: string
+    cover_file: string | null
+    order_index: number
+    created_at: number
+    folder_id: string | null
+    total_episodes: number
+    watched_episodes: number[]
+}
+
+export interface BackupManifestFolder {
+    id: string
+    name: string
+    category: string
     cover_mime: string
     cover_file: string | null
     order_index: number
@@ -24,10 +38,19 @@ export interface BackupManifest {
     schema_version: number
     exported_at: number
     items: BackupManifestItem[]
+    folders: BackupManifestFolder[]
 }
 
 export function coverExtension(mime: string): string {
     return mime === 'image/webp' ? 'webp' : 'jpg'
+}
+
+export function itemCoverPath(item: WatchlistItem): string {
+    return `covers/${item.id}.${coverExtension(item.cover_mime)}`
+}
+
+export function folderCoverPath(folder: WatchlistFolder): string {
+    return `folders/${folder.id}.${coverExtension(folder.cover_mime)}`
 }
 
 function blobToBase64(blob: Blob): Promise<string> {
@@ -48,7 +71,7 @@ function blobToBase64(blob: Blob): Promise<string> {
 }
 
 export async function exportBackup(): Promise<number> {
-    const items = await getAllItems()
+    const [items, folders] = await Promise.all([getAllItems(), getAllFolders()])
     const { default: JSZip } = await import('jszip')
     const zip = new JSZip()
 
@@ -56,17 +79,27 @@ export async function exportBackup(): Promise<number> {
         app: BACKUP_APP_NAME,
         schema_version: BACKUP_SCHEMA_VERSION,
         exported_at: Date.now(),
-        items: items.map((item: WatchlistItem) => ({
+        items: items.map((item) => ({
             id: item.id,
             title: item.title,
             category: item.category,
             rating: item.rating,
             cover_mime: item.cover_mime,
-            cover_file: item.cover_blob
-                ? `covers/${item.id}.${coverExtension(item.cover_mime)}`
-                : null,
+            cover_file: item.cover_blob ? itemCoverPath(item) : null,
             order_index: item.order_index,
             created_at: item.created_at,
+            folder_id: item.folder_id,
+            total_episodes: item.total_episodes,
+            watched_episodes: item.watched_episodes,
+        })),
+        folders: folders.map((folder) => ({
+            id: folder.id,
+            name: folder.name,
+            category: folder.category,
+            cover_mime: folder.cover_mime,
+            cover_file: folder.cover_blob ? folderCoverPath(folder) : null,
+            order_index: folder.order_index,
+            created_at: folder.created_at,
         })),
     }
 
@@ -76,9 +109,12 @@ export async function exportBackup(): Promise<number> {
 
     for (const item of items) {
         if (item.cover_blob) {
-            zip.file(`covers/${item.id}.${coverExtension(item.cover_mime)}`, item.cover_blob, {
-                compression: 'STORE',
-            })
+            zip.file(itemCoverPath(item), item.cover_blob, { compression: 'STORE' })
+        }
+    }
+    for (const folder of folders) {
+        if (folder.cover_blob) {
+            zip.file(folderCoverPath(folder), folder.cover_blob, { compression: 'STORE' })
         }
     }
 

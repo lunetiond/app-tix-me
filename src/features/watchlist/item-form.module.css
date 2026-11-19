@@ -25,6 +25,12 @@
     padding-left: var(--space-2);
 }
 
+.helperText {
+    margin: 0;
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+}
+
 .coverRow {
     display: flex;
     gap: var(--space-3);

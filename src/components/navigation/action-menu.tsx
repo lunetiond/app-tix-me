@@ -1,28 +1,25 @@
 import { useEffect, useRef } from 'react'
 import { usePresence } from '../../hooks/use-presence'
-import type { Theme } from '../../hooks/use-theme'
 import styles from './action-menu.module.css'
 
 interface ActionMenuProps {
     open: boolean
-    theme: Theme
-    onToggleTheme: () => void
     onClose: () => void
     onEditItem?: () => void
     onSelectItems?: () => void
-    onExportBackup?: () => void
-    onImportBackup?: () => void
+    onViewAll?: () => void
+    onCreateFolder?: () => void
+    hideCreateFolder?: boolean
 }
 
 export function ActionMenu({
     open,
-    theme,
-    onToggleTheme,
     onClose,
     onEditItem,
     onSelectItems,
-    onExportBackup,
-    onImportBackup,
+    onViewAll,
+    onCreateFolder,
+    hideCreateFolder = false,
 }: ActionMenuProps) {
     const menuRef = useRef<HTMLDivElement>(null)
     const { mounted, phase } = usePresence(open, 140)
@@ -34,6 +31,8 @@ export function ActionMenu({
             if (event.key === 'Escape') onClose()
         }
         const onPointerDown = (event: PointerEvent) => {
+            const target = event.target as Element | null
+            if (target?.closest?.('[data-action-menu-trigger]')) return
             if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
                 onClose()
             }
@@ -95,81 +94,44 @@ export function ActionMenu({
                 type="button"
                 role="menuitem"
                 className={styles.item}
-                onClick={onToggleTheme}
-                aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+                disabled={!onViewAll}
+                onClick={() => {
+                    onViewAll?.()
+                    onClose()
+                }}
             >
-                {theme === 'dark' ? (
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <rect x="3.5" y="3.5" width="7" height="7" rx="1.6" stroke="currentColor" strokeWidth="1.8" />
+                    <rect x="13.5" y="3.5" width="7" height="7" rx="1.6" stroke="currentColor" strokeWidth="1.8" />
+                    <rect x="3.5" y="13.5" width="7" height="7" rx="1.6" stroke="currentColor" strokeWidth="1.8" />
+                    <rect x="13.5" y="13.5" width="7" height="7" rx="1.6" stroke="currentColor" strokeWidth="1.8" />
+                </svg>
+                <span>View all</span>
+            </button>
+
+            {!hideCreateFolder && (
+                <button
+                    type="button"
+                    role="menuitem"
+                    className={styles.item}
+                    disabled={!onCreateFolder}
+                    onClick={() => {
+                        onCreateFolder?.()
+                        onClose()
+                    }}
+                >
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                         <path
-                            d="M20 13.5A8 8 0 0110.5 4 8 8 0 1020 13.5z"
+                            d="M3.5 7.5A2.5 2.5 0 016 5h3.2l2 2.4H18a2.5 2.5 0 012.5 2.5v7.6A2.5 2.5 0 0118 20H6a2.5 2.5 0 01-2.5-2.5z"
                             stroke="currentColor"
-                            strokeWidth="1.8"
+                            strokeWidth="1.7"
                             strokeLinejoin="round"
                         />
+                        <path d="M12 12.2v4.2M9.9 14.3h4.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
                     </svg>
-                ) : (
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="1.8" />
-                        <path
-                            d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"
-                            stroke="currentColor"
-                            strokeWidth="1.8"
-                            strokeLinecap="round"
-                        />
-                    </svg>
-                )}
-                <span>{theme === 'dark' ? 'Dark mode' : 'Light mode'}</span>
-                <span
-                    className={theme === 'dark' ? `${styles.switch} ${styles.switchOn}` : styles.switch}
-                    aria-hidden="true"
-                >
-                    <span className={styles.switchKnob} />
-                </span>
-            </button>
-
-            <button
-                type="button"
-                role="menuitem"
-                className={styles.item}
-                disabled={!onExportBackup}
-                onClick={() => {
-                    onExportBackup?.()
-                    onClose()
-                }}
-            >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path
-                        d="M12 4v10m0 0l-4-4m4 4l4-4M5 19h14"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                    />
-                </svg>
-                <span>Export backup</span>
-            </button>
-
-            <button
-                type="button"
-                role="menuitem"
-                className={styles.item}
-                disabled={!onImportBackup}
-                onClick={() => {
-                    onImportBackup?.()
-                    onClose()
-                }}
-            >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path
-                        d="M12 14V4m0 0L8 8m4-4l4 4M5 19h14"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                    />
-                </svg>
-                <span>Import backup</span>
-            </button>
+                    <span>Create folder</span>
+                </button>
+            )}
         </div>
     )
 }

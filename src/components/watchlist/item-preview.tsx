@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useObjectUrl } from '../../hooks/use-object-url'
 import { usePresence } from '../../hooks/use-presence'
-import { formatRating, type WatchlistItem } from '../../types/watchlist'
+import {
+    formatRating,
+    isEpisodeComplete,
+    watchedCount,
+    type WatchlistItem,
+} from '../../types/watchlist'
 import placeholder from '../../assets/poster-placeholder.svg'
 import styles from './item-preview.module.css'
 
@@ -30,29 +35,24 @@ export function ItemPreview({ item, onClose }: ItemPreviewProps) {
     useEffect(() => {
         if (!itemId) return
         const trigger = document.activeElement as HTMLElement | null
-        const onKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') onClose()
-        }
-        document.addEventListener('keydown', onKeyDown)
         document.body.classList.add('scroll-locked')
         closeRef.current?.focus()
         return () => {
-            document.removeEventListener('keydown', onKeyDown)
             document.body.classList.remove('scroll-locked')
             trigger?.focus()
         }
-    }, [itemId, onClose])
+    }, [itemId])
 
     if (!mounted || !displayItem) return null
 
+    const episodes = displayItem.total_episodes > 0
+    const watched = watchedCount(displayItem)
+    const complete = isEpisodeComplete(displayItem)
+    const progress = episodes ? watched / displayItem.total_episodes : 0
+
     return (
         <div className={styles.root} data-phase={phase}>
-            <div
-                className={styles.overlay}
-                data-testid="preview-overlay"
-                onClick={onClose}
-                aria-hidden="true"
-            />
+            <div className={styles.overlay} data-testid="preview-overlay" aria-hidden="true" />
             <div
                 className={styles.dialog}
                 role="dialog"
@@ -98,6 +98,65 @@ export function ItemPreview({ item, onClose }: ItemPreviewProps) {
                             {formatRating(displayItem.rating)}
                         </span>
                     </p>
+
+                    {episodes && (
+                        <div className={styles.episodeSection}>
+                            <div className={styles.episodeHeader}>
+                                <span className={styles.episodeLabel}>Episodes</span>
+                                <span
+                                    className={
+                                        complete
+                                            ? `${styles.episodeStatus} ${styles.episodeDone}`
+                                            : styles.episodeStatus
+                                    }
+                                >
+                                    {complete && (
+                                        <svg
+                                            width="14"
+                                            height="14"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            aria-hidden="true"
+                                        >
+                                            <path
+                                                d="M5 12.5l4.5 4.5L19 7.5"
+                                                stroke="currentColor"
+                                                strokeWidth="3"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                            />
+                                        </svg>
+                                    )}
+                                    {watched} / {displayItem.total_episodes} watched
+                                </span>
+                            </div>
+                            <div
+                                className={styles.progress}
+                                role="progressbar"
+                                aria-valuemin={0}
+                                aria-valuemax={displayItem.total_episodes}
+                                aria-valuenow={watched}
+                                aria-label={`${watched} of ${displayItem.total_episodes} episodes watched`}
+                            >
+                                <span
+                                    className={
+                                        complete
+                                            ? `${styles.progressFill} ${styles.progressComplete}`
+                                            : styles.progressFill
+                                    }
+                                    style={{ width: `${Math.round(progress * 100)}%` }}
+                                />
+                            </div>
+                            <p className={styles.episodeHint}>
+                                {complete
+                                    ? 'Every episode has been watched.'
+                                    : `${displayItem.total_episodes - watched} ${displayItem.total_episodes - watched === 1
+                                        ? 'episode'
+                                        : 'episodes'
+                                    } left to watch. Tap the episode badge on the poster to update.`}
+                            </p>
+                        </div>
+                    )}
                 </div>
             </div>
         </div>

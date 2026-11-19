@@ -5,9 +5,13 @@ import { usePresence } from '../../hooks/use-presence'
 import { compressCover, validateImageFile } from '../../lib/image-compression'
 import {
     formatRating,
+    normalizeEpisodeCount,
     normalizeTitle,
+    normalizeWatchedEpisodes,
+    usesEpisodes,
     validateRating,
     validateTitle,
+    validateTotalEpisodes,
     type Category,
     type WatchlistItem,
 } from '../../types/watchlist'
@@ -18,6 +22,7 @@ interface ItemFormProps {
     open: boolean
     item: WatchlistItem | null
     defaultCategory: Category
+    folderId?: string | null
     onClose: () => void
     onSave: (input: UpdateItemInput, id: string | null) => Promise<void>
 }
@@ -27,15 +32,24 @@ type CoverState = { status: 'unchanged' } | { status: 'set'; blob: Blob; mime: s
 interface FieldErrors {
     title?: string
     rating?: string
+    episodes?: string
 }
 
 function clampRating(value: number): number {
     return Math.min(10, Math.max(1, Math.round(value * 10) / 10))
 }
 
-export function ItemForm({ open, item, defaultCategory, onClose, onSave }: ItemFormProps) {
+export function ItemForm({
+    open,
+    item,
+    defaultCategory,
+    folderId = null,
+    onClose,
+    onSave,
+}: ItemFormProps) {
     const [title, setTitle] = useState('')
     const [rating, setRating] = useState(7)
+    const [totalEpisodes, setTotalEpisodes] = useState('')
     const [cover, setCover] = useState<CoverState>({ status: 'unchanged' })
     const [compressing, setCompressing] = useState(false)
     const [coverError, setCoverError] = useState('')
@@ -48,11 +62,15 @@ export function ItemForm({ open, item, defaultCategory, onClose, onSave }: ItemF
 
     const category = item?.category ?? defaultCategory
     const isAdding = item === null
+    const tracksEpisodes = usesEpisodes(category)
 
     useEffect(() => {
         if (!open) return
         setTitle(item?.title ?? '')
         setRating(item?.rating ?? 7)
+        setTotalEpisodes(
+            item && item.total_episodes > 0 ? String(item.total_episodes) : '',
+        )
         setCover({ status: 'unchanged' })
         setCompressing(false)
         setCoverError('')
@@ -113,10 +131,21 @@ export function ItemForm({ open, item, defaultCategory, onClose, onSave }: ItemF
         if (titleError) nextErrors.title = titleError
         const ratingError = validateRating(rating)
         if (ratingError) nextErrors.rating = ratingError
+        const episodesValue =
+            tracksEpisodes && totalEpisodes.trim().length > 0
+                ? Number(totalEpisodes)
+                : 0
+        const episodesError =
+            tracksEpisodes && episodesValue > 0
+                ? validateTotalEpisodes(episodesValue)
+                : null
+        if (episodesError) nextErrors.episodes = episodesError
         setErrors(nextErrors)
         if (Object.keys(nextErrors).length > 0) return
 
         const resolved = resolveCover()
+        const total = tracksEpisodes ? normalizeEpisodeCount(episodesValue) : 0
+        const previousWatched = item?.watched_episodes ?? []
         setSaving(true)
         setSaveError('')
         try {
@@ -127,6 +156,9 @@ export function ItemForm({ open, item, defaultCategory, onClose, onSave }: ItemF
                     rating,
                     cover_blob: resolved.blob,
                     cover_mime: resolved.mime,
+                    folder_id: item?.folder_id ?? folderId,
+                    total_episodes: total,
+                    watched_episodes: normalizeWatchedEpisodes(previousWatched, total),
                 },
                 item?.id ?? null,
             )
@@ -246,6 +278,32 @@ export function ItemForm({ open, item, defaultCategory, onClose, onSave }: ItemF
                         />
                         {errors.rating && <p className={styles.errorText}>{errors.rating}</p>}
                     </div>
+
+                    {tracksEpisodes && (
+                        <div className={styles.field}>
+                            <label className={styles.label} htmlFor="item-episodes">
+                                Total episodes
+                            </label>
+                            <input
+                                id="item-episodes"
+                                type="number"
+                                inputMode="numeric"
+                                min={1}
+                                max={999}
+                                step={1}
+                                className={styles.textInput}
+                                value={totalEpisodes}
+                                placeholder="Leave empty if not tracked"
+                                onChange={(event) => setTotalEpisodes(event.target.value)}
+                            />
+                            <p className={styles.helperText}>
+                                Episode progress is tracked from the poster badge.
+                            </p>
+                            {errors.episodes && (
+                                <p className={styles.errorText}>{errors.episodes}</p>
+                            )}
+                        </div>
+                    )}
 
                     {saveError && <p className={styles.errorText}>{saveError}</p>}
 

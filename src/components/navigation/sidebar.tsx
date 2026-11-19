@@ -11,6 +11,7 @@ interface SidebarProps {
     open: boolean
     activeCategory: Category
     onSelect: (category: Category) => void
+    onOpenSettings: () => void
     onClose: () => void
 }
 
@@ -40,7 +41,13 @@ const CATEGORY_ICONS: Record<Category, ReactNode> = {
     ),
 }
 
-export function Sidebar({ open, activeCategory, onSelect, onClose }: SidebarProps) {
+export function Sidebar({
+    open,
+    activeCategory,
+    onSelect,
+    onOpenSettings,
+    onClose,
+}: SidebarProps) {
     const panelRef = useRef<HTMLDivElement>(null)
     const triggerRef = useRef<HTMLElement | null>(null)
     const { mounted, phase } = usePresence(open)
@@ -117,6 +124,27 @@ export function Sidebar({ open, activeCategory, onSelect, onClose }: SidebarProp
                         )
                     })}
                 </nav>
+                <div className={styles.footer}>
+                    <button
+                        type="button"
+                        className={styles.settingsButton}
+                        aria-label="Open settings"
+                        onClick={onOpenSettings}
+                    >
+                        <span className={styles.itemIcon}>
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.8" />
+                                <path
+                                    d="M19.4 13.9a7.6 7.6 0 000-3.8l1.4-1.1-1.8-3.1-1.7.7a7.7 7.7 0 00-3.3-1.9L13.7 3h-3.4l-.3 1.7a7.7 7.7 0 00-3.3 1.9l-1.7-.7L3.2 9l1.4 1.1a7.6 7.6 0 000 3.8L3.2 15l1.8 3.1 1.7-.7a7.7 7.7 0 003.3 1.9l.3 1.7h3.4l.3-1.7a7.7 7.7 0 003.3-1.9l1.7.7 1.8-3.1z"
+                                    stroke="currentColor"
+                                    strokeWidth="1.4"
+                                    strokeLinejoin="round"
+                                />
+                            </svg>
+                        </span>
+                        <span className={styles.itemLabel}>Settings</span>
+                    </button>
+                </div>
             </div>
         </div>
     )
