@@ -1,0 +1,83 @@
+:root {
+  --grey: #232327;
+  --white: #ffffff;
+
+  --font-sans:
+    system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    sans-serif;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5rem;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-card: 6px;
+  --radius-full: 999px;
+
+  --shadow-1: 0 1px 3px rgb(0 0 0 / 0.2);
+  --shadow-2: 0 4px 14px rgb(0 0 0 / 0.28);
+  --shadow-3: 0 10px 30px rgb(0 0 0 / 0.38);
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+
+  --shell-max-width: 560px;
+  --header-height: 52px;
+
+  --duration-fast: 140ms;
+  --duration-base: 220ms;
+  --duration-exit: 240ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+}
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --color-bg: #f2f2f4;
+  --color-surface: var(--white);
+  --color-surface-raised: var(--white);
+  --color-border: #d8d8dc;
+  --color-text: var(--grey);
+  --color-text-muted: #63636a;
+  --color-accent: var(--grey);
+  --color-accent-contrast: var(--white);
+  --color-danger: var(--grey);
+  --color-danger-contrast: var(--white);
+  --color-overlay: rgb(20 20 24 / 0.4);
+  --color-star: #d9a300;
+  --shadow-1: 0 1px 3px rgb(20 20 24 / 0.1);
+  --shadow-2: 0 4px 14px rgb(20 20 24 / 0.14);
+  --shadow-3: 0 10px 30px rgb(20 20 24 / 0.2);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --color-bg: #1a1a1e;
+  --color-surface: #232327;
+  --color-surface-raised: #2c2c31;
+  --color-border: #3b3b41;
+  --color-text: var(--white);
+  --color-text-muted: #b8b8be;
+  --color-accent: var(--white);
+  --color-accent-contrast: #1a1a1e;
+  --color-danger: var(--white);
+  --color-danger-contrast: #1a1a1e;
+  --color-overlay: rgb(0 0 0 / 0.55);
+  --color-star: #f5c518;
+  --shadow-1: 0 1px 3px rgb(0 0 0 / 0.2);
+  --shadow-2: 0 4px 14px rgb(0 0 0 / 0.28);
+  --shadow-3: 0 10px 30px rgb(0 0 0 / 0.38);
+}

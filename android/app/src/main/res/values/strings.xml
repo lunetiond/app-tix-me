@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">TIX ME</string>
+    <string name="title_activity_main">TIX ME</string>
+    <string name="package_name">com.tixme.app</string>
+    <string name="custom_url_scheme">com.tixme.app</string>
+</resources>

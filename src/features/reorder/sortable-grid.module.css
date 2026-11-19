@@ -1,0 +1,8 @@
+.zoom {
+    transform-origin: 50% 0;
+    transition: transform var(--duration-base) var(--ease-out);
+}
+
+.zoomActive {
+    transform: scale(0.97);
+}

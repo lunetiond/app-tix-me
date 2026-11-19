@@ -1,0 +1,21 @@
+.root {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-6) var(--space-4);
+    color: var(--color-text-muted);
+    text-align: center;
+}
+
+.icon {
+    width: 120px;
+    height: 120px;
+    opacity: 0.85;
+}
+
+.message {
+    margin: 0;
+    font-size: var(--text-sm);
+    max-width: 260px;
+}

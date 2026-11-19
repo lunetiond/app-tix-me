@@ -1,0 +1,25 @@
+.fab {
+    position: fixed;
+    right: calc(var(--safe-right) + var(--space-4));
+    bottom: calc(var(--safe-bottom) + var(--space-5));
+    z-index: 20;
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border-radius: var(--radius-full);
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
+    box-shadow: var(--shadow-2);
+    transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.fab:active {
+    transform: scale(0.94);
+}
+
+@media (min-width: 600px) {
+    .fab {
+        right: calc(50% - var(--shell-max-width) / 2 + var(--space-4));
+    }
+}

@@ -1,0 +1,141 @@
+.root {
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    display: grid;
+    place-items: center;
+    padding: var(--space-4);
+}
+
+.overlay {
+    position: absolute;
+    inset: 0;
+    background: var(--color-overlay);
+    animation: preview-fade-in var(--duration-base) var(--ease-out);
+}
+
+@keyframes preview-fade-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes preview-fade-out {
+    from {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0;
+    }
+}
+
+.dialog {
+    position: relative;
+    width: 100%;
+    max-width: min(100%, 420px);
+    max-height: calc(100dvh - var(--space-5) * 2);
+    display: flex;
+    flex-direction: column;
+    background: var(--color-surface);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-3);
+    overflow: hidden;
+    animation: preview-in var(--duration-base) var(--ease-out);
+}
+
+@keyframes preview-in {
+    from {
+        transform: translateY(8px) scale(0.98);
+        opacity: 0;
+    }
+
+    to {
+        transform: translateY(0) scale(1);
+        opacity: 1;
+    }
+}
+
+.root[data-phase='exit'] {
+    pointer-events: none;
+}
+
+.root[data-phase='exit'] .overlay {
+    animation: preview-fade-out var(--duration-base) var(--ease-out) forwards;
+}
+
+.root[data-phase='exit'] .dialog {
+    animation: preview-out var(--duration-base) var(--ease-out) forwards;
+}
+
+@keyframes preview-out {
+    from {
+        transform: translateY(0) scale(1);
+        opacity: 1;
+    }
+
+    to {
+        transform: translateY(8px) scale(0.98);
+        opacity: 0;
+    }
+}
+
+.coverWrap {
+    display: grid;
+    place-items: center;
+    flex: 1;
+    min-height: 0;
+    background: var(--color-surface-raised);
+}
+
+.cover {
+    width: 100%;
+    height: 100%;
+    max-height: 62dvh;
+    object-fit: contain;
+}
+
+.details {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-4);
+}
+
+.title {
+    margin: 0;
+    font-size: var(--text-lg);
+    font-weight: 650;
+    line-height: 1.25;
+}
+
+.rating {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}
+
+.rating svg {
+    color: var(--color-star);
+}
+
+.closeButton {
+    position: absolute;
+    top: var(--space-2);
+    right: var(--space-2);
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-full);
+    background: rgb(0 0 0 / 0.45);
+    color: var(--white);
+}

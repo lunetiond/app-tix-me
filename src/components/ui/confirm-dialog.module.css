@@ -1,0 +1,125 @@
+.root {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: calc(var(--safe-top) + var(--space-4)) var(--space-4) calc(var(--safe-bottom) + var(--space-4));
+}
+
+.overlay {
+    position: absolute;
+    inset: 0;
+    background: var(--color-overlay);
+    animation: dialog-fade-in var(--duration-fast) var(--ease-out);
+}
+
+@keyframes dialog-fade-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+.dialog {
+    position: relative;
+    width: 100%;
+    max-width: 340px;
+    background: var(--color-surface-raised);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-3);
+    padding: var(--space-5) var(--space-4) var(--space-4);
+    animation: dialog-in var(--duration-fast) var(--ease-out);
+}
+
+@keyframes dialog-in {
+    from {
+        transform: scale(0.96);
+        opacity: 0;
+    }
+
+    to {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+.root[data-phase='exit'] {
+    pointer-events: none;
+}
+
+.root[data-phase='exit'] .overlay {
+    animation: dialog-fade-out var(--duration-fast) var(--ease-out) forwards;
+}
+
+.root[data-phase='exit'] .dialog {
+    animation: dialog-out var(--duration-fast) var(--ease-out) forwards;
+}
+
+@keyframes dialog-fade-out {
+    from {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0;
+    }
+}
+
+@keyframes dialog-out {
+    from {
+        transform: scale(1);
+        opacity: 1;
+    }
+
+    to {
+        transform: scale(0.96);
+        opacity: 0;
+    }
+}
+
+.title {
+    margin: 0 0 var(--space-2);
+    font-size: var(--text-md);
+    font-weight: 650;
+}
+
+.message {
+    margin: 0 0 var(--space-4);
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}
+
+.actions {
+    display: flex;
+    gap: var(--space-2);
+}
+
+.cancelButton,
+.confirmButton {
+    flex: 1;
+    min-height: 44px;
+    border-radius: var(--radius-md);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+.cancelButton {
+    border: 1px solid var(--color-border);
+    color: var(--color-text);
+}
+
+.confirmButton {
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
+}
+
+.confirmButton.danger {
+    background: var(--color-danger);
+    color: var(--color-danger-contrast);
+}
