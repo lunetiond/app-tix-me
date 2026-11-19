@@ -181,7 +181,7 @@ test('export backup menghasilkan zip dengan manifest dan covers', async ({ page 
     await page.getByRole('menuitem', { name: 'Export backup' }).click()
     const download = await downloadPromise
     expect(download.suggestedFilename()).toMatch(
-        /^personal-cinema-backup-\d{4}-\d{2}-\d{2}\.zip$/,
+        /^tixme-backup-\d{4}-\d{2}-\d{2}\.zip$/,
     )
     const path = await download.path()
     const zip = await JSZip.loadAsync(await readFile(path))

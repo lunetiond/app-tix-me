@@ -1,3 +1,6 @@
+import { Capacitor } from '@capacitor/core'
+import { Directory, Filesystem } from '@capacitor/filesystem'
+import { Share } from '@capacitor/share'
 import { getAllItems } from '../db/watchlist-repository'
 import { backupFilename, downloadBlob } from './download'
 import type { WatchlistItem } from '../types/watchlist'
@@ -25,6 +28,23 @@ export interface BackupManifest {
 
 export function coverExtension(mime: string): string {
     return mime === 'image/webp' ? 'webp' : 'jpg'
+}
+
+function blobToBase64(blob: Blob): Promise<string> {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onerror = () => reject(reader.error ?? new Error('Unable to read backup file.'))
+        reader.onloadend = () => {
+            const result = reader.result
+            if (typeof result !== 'string') {
+                reject(new Error('Unable to read backup file.'))
+                return
+            }
+            const comma = result.indexOf(',')
+            resolve(comma >= 0 ? result.slice(comma + 1) : result)
+        }
+        reader.readAsDataURL(blob)
+    })
 }
 
 export async function exportBackup(): Promise<number> {
@@ -63,6 +83,17 @@ export async function exportBackup(): Promise<number> {
     }
 
     const blob = await zip.generateAsync({ type: 'blob' })
-    downloadBlob(blob, backupFilename())
+    const filename = backupFilename()
+    if (Capacitor.isNativePlatform()) {
+        const data = await blobToBase64(blob)
+        const { uri } = await Filesystem.writeFile({
+            path: filename,
+            data,
+            directory: Directory.Cache,
+        })
+        await Share.share({ url: uri })
+    } else {
+        downloadBlob(blob, filename)
+    }
     return items.length
 }
