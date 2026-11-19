@@ -5,7 +5,8 @@ import {
     DragOverlay,
     KeyboardSensor,
     MeasuringStrategy,
-    PointerSensor,
+    MouseSensor,
+    TouchSensor,
     useSensor,
     useSensors,
     type DragEndEvent,
@@ -68,7 +69,10 @@ export function SortableGrid({
     const [bulkItems, setBulkItems] = useState<WatchlistItem[] | null>(null)
 
     const sensors = useSensors(
-        useSensor(PointerSensor, {
+        useSensor(MouseSensor, {
+            activationConstraint: { delay: 180, tolerance: 8 },
+        }),
+        useSensor(TouchSensor, {
             activationConstraint: { delay: 180, tolerance: 8 },
         }),
         useSensor(KeyboardSensor, {

@@ -153,7 +153,7 @@ export function SettingsView({
                         <div className={styles.row}>
                             <span className={styles.rowText}>
                                 <span className={styles.rowTitle}>TIX ME</span>
-                                <span className={styles.rowCaption}>Version 0.1.0</span>
+                                <span className={styles.rowCaption}>version 1.5</span>
                             </span>
                         </div>
                     </div>
