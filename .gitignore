@@ -1,5 +1,7 @@
 # folder
 node_modules/
+dist/
+test-results/
 
 # file
 *.md

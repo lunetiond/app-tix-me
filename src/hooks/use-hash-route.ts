@@ -75,7 +75,13 @@ export function useHashRoute() {
         const next: HashRoute = { ...routeRef.current, ...patch }
         const hash = routeToHash(next)
         if (window.location.hash === hash) return
-        window.location.hash = hash
+        window.history.replaceState(
+            window.history.state,
+            '',
+            `${window.location.pathname}${window.location.search}${hash}`,
+        )
+        routeRef.current = next
+        setRoute(next)
     }, [])
 
     return { route, navigate }

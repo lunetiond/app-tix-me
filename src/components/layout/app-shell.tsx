@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'reac
 import { storageErrorMessage } from '../../db/database'
 import { getByCategory, type UpdateItemInput } from '../../db/watchlist-repository'
 import { useHashRoute } from '../../hooks/use-hash-route'
+import { useAppBackHandler, type BackAction } from '../../hooks/use-app-back-handler'
 import { useTheme } from '../../hooks/use-theme'
 import {
     CATEGORY_LABELS,
@@ -158,6 +159,76 @@ export function AppShell() {
         setFormOpen(false)
         setEditingItem(null)
     }, [])
+
+    const handleBackAction = useCallback(
+        (action: BackAction) => {
+            switch (action) {
+                case 'dismiss-confirm':
+                    setConfirmDeleteOpen(false)
+                    break
+                case 'close-form':
+                    closeForm()
+                    break
+                case 'close-folder-form':
+                    setFolderFormOpen(false)
+                    break
+                case 'close-tracker':
+                    closeTracker()
+                    break
+                case 'close-preview':
+                    closePreview()
+                    break
+                case 'close-sidebar':
+                    closeSidebar()
+                    break
+                case 'close-view-all':
+                    setViewAll(false)
+                    break
+                case 'close-menu':
+                    closeMenu()
+                    break
+                case 'exit-edit-pick':
+                    exitEditPick()
+                    break
+                case 'exit-selection':
+                    exitSelection()
+                    break
+                case 'back-to-category':
+                    closeMenu()
+                    closeSidebar()
+                    backToCategory()
+                    break
+            }
+        },
+        [
+            backToCategory,
+            closeForm,
+            closeMenu,
+            closePreview,
+            closeSidebar,
+            closeTracker,
+            exitEditPick,
+            exitSelection,
+        ],
+    )
+
+    useAppBackHandler({
+        snapshot: {
+            route,
+            confirmDeleteOpen,
+            formOpen,
+            folderFormOpen,
+            trackerOpen: trackerItem !== null,
+            previewOpen: previewItem !== null,
+            viewAllOpen: viewAll,
+            sidebarOpen,
+            menuOpen,
+            selectionMode,
+            editPickMode,
+        },
+        onAction: handleBackAction,
+        onExitIntent: () => showToast('info', 'Press back again to exit.'),
+    })
 
     const handleSave = async (input: UpdateItemInput, id: string | null) => {
         try {
